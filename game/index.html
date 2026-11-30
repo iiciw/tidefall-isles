@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tidefall Isles — a voxel island the sea keeps taking back</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     --ink: #07272c;
@@ -76,6 +77,17 @@
   #tidegauge .next { font-size: 12.5px; letter-spacing: .02em; color: #eaf9f1; }
   #tidegauge .next b { color: var(--sand); font-variant-numeric: tabular-nums; }
 
+  #mute-btn { right: 18px; top: 120px; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    pointer-events: auto; cursor: pointer; appearance: none; font: inherit; font-size: 9.5px; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--pearl); transition: border-color .15s, color .15s, background .15s; }
+  #mute-btn:hover { border-color: rgba(201,242,228,.5); background: rgba(7,39,44,.72); }
+  #mute-btn svg { width: 15px; height: 15px; flex: none; }
+  #mute-btn .waves { display: block; }
+  #mute-btn .slash { display: none; }
+  #mute-btn.muted { color: #ffb9a6; border-color: rgba(255,125,92,.45); }
+  #mute-btn.muted .waves { display: none; }
+  #mute-btn.muted .slash { display: block; }
+
   #warning { left: 50%; bottom: 132px; transform: translateX(-50%); text-align: center; display: none; }
   #warning.on { display: block; }
   #warning .wtext { color: #ffd9cf; font-weight: 700; letter-spacing: .18em; font-size: 12px; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
@@ -141,6 +153,15 @@
     <div class="next" id="tide-next">High tide in <b>0:30</b></div>
   </div>
 
+  <button class="panel" id="mute-btn" type="button" aria-pressed="false" title="Mute (M)">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+      <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="slash" d="M5 19 19 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <span id="mute-label">Sound on</span>
+  </button>
+
   <div id="warning">
     <div class="wtext" id="warning-text">AIR LOW — GET TO THE SURFACE</div>
     <div class="oxygen"><i id="oxygen-fill"></i></div>
@@ -166,7 +187,7 @@
     <div class="btn-row">
       <button class="btn" id="play-btn">Step onto the shore</button>
     </div>
-    <div class="fineprint">1–6 selects a block · ESC pauses · the sea is not on your side</div>
+    <div class="fineprint">1–6 selects a block · ESC pauses · M mutes · the sea is not on your side</div>
   </div>
 </div>
 

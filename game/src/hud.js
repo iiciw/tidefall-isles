@@ -38,6 +38,8 @@ export class Hud {
       loseText: document.getElementById('lose-text'),
       watertint: document.getElementById('watertint'),
       vignette: document.getElementById('vignette'),
+      muteBtn: document.getElementById('mute-btn'),
+      muteLabel: document.getElementById('mute-label'),
     };
     this.slots = [];
     this.toastTimer = 0;
@@ -111,6 +113,14 @@ export class Hud {
   }
 
   setHotSelection(index) { this.onSelect?.(index); }
+
+  setMuted(muted) {
+    if (!this.el.muteBtn) return;
+    this.el.muteBtn.classList.toggle('muted', muted);
+    this.el.muteBtn.setAttribute('aria-pressed', String(muted));
+    this.el.muteBtn.title = muted ? 'Unmute (M)' : 'Mute (M)';
+    this.el.muteLabel.textContent = muted ? 'Muted' : 'Sound on';
+  }
 
   toast(text, duration = 2.6) {
     this.el.toast.textContent = text;

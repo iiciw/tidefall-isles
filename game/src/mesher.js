@@ -87,6 +87,8 @@ export class WorldMesh {
           const def = BLOCKS[id];
           if (!def) continue;
           const tint = hashShade(x, y, z);
+          // Pearls are their own small light source; lift their baked colour above the scene so they read at range.
+          const glow = id === BLOCK.PEARL ? 1.75 : 1;
           for (const face of FACES) {
             const nx = x + face.n[0];
             const ny = y + face.n[1];
@@ -102,7 +104,7 @@ export class WorldMesh {
               const u = face.uv[i][0];
               const w = face.uv[i][1];
               uvs.push(t.u0 + (t.u1 - t.u0) * u, t.v0 + (t.v1 - t.v0) * w);
-              const light = face.shade * tint;
+              const light = Math.min(2, face.shade * tint * glow);
               colors.push(light, light, light);
             }
             indices.push(v, v + 1, v + 2, v, v + 2, v + 3);

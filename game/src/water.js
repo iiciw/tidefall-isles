@@ -41,6 +41,11 @@ export class Ocean {
     this.under.position.y = this.level - 1.2;
     scene.add(this.under);
 
+    this.warmth = 0;
+    this.skyTop = new THREE.Color(PALETTE.skyTop);
+    this.skyHorizon = new THREE.Color(PALETTE.skyHorizon);
+    this.warmTop = new THREE.Color(0x5e9fb4);
+    this.warmHorizon = new THREE.Color(0xffad6b);
     this.buildSky();
     this.buildClouds();
   }
@@ -112,6 +117,16 @@ export class Ocean {
     this.under.position.y = level - 1.4;
     this.material.color.setHex(level > 9 ? 0x2fa5a3 : PALETTE.seaShallow);
     this.underMaterial.opacity = level > 9 ? 0.62 : 0.5;
+  }
+
+  /** 0 = cool midday sky, 1 = the gold the flood catches at high water. */
+  setWarmth(warmth) {
+    const w = Math.max(0, Math.min(1, warmth));
+    if (Math.abs(w - this.warmth) < 0.002) return;
+    this.warmth = w;
+    const uniforms = this.sky.material.uniforms;
+    uniforms.horizon.value.copy(this.skyHorizon).lerp(this.warmHorizon, w);
+    uniforms.top.value.copy(this.skyTop).lerp(this.warmTop, w * 0.8);
   }
 
   update(dt) {

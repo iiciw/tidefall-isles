@@ -28,14 +28,25 @@ class Game {
     this.scene.fog = new THREE.Fog(PALETTE.fog, 38, 135);
     this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 600);
 
-    const hemi = new THREE.HemisphereLight(0xfff5de, 0x235e5c, 1.55);
-    this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(PALETTE.sun, 2.15);
-    sun.position.set(42, 70, 18);
-    this.scene.add(sun);
-    const fill = new THREE.DirectionalLight(0x9fd8d2, 0.55);
-    fill.position.set(-30, 25, -40);
-    this.scene.add(fill);
+    this.hemiLight = new THREE.HemisphereLight(0xfff5de, 0x235e5c, 1.55);
+    this.scene.add(this.hemiLight);
+    this.sunLight = new THREE.DirectionalLight(PALETTE.sun, 2.15);
+    this.sunLight.position.set(42, 70, 18);
+    this.scene.add(this.sunLight);
+    this.fillLight = new THREE.DirectionalLight(0x9fd8d2, 0.55);
+    this.fillLight.position.set(-30, 25, -40);
+    this.scene.add(this.fillLight);
+
+    // Colours the light shifts through as the tide peaks: teal midday to a warm golden-hour flood.
+    this.sunBase = new THREE.Color(PALETTE.sun);
+    this.sunWarm = new THREE.Color(0xffb066);
+    this.hemiBase = new THREE.Color(0xfff5de);
+    this.hemiWarm = new THREE.Color(0xffd49a);
+    this.fillBase = new THREE.Color(0x9fd8d2);
+    this.fillWarm = new THREE.Color(0xffc59a);
+    this.fogBase = new THREE.Color(PALETTE.fog);
+    this.fogWarm = new THREE.Color(0xffd6ae);
+    this.warmth = 0;
 
     this.atlas = buildAtlas();
     this.seed = Number(new URLSearchParams(location.search).get('seed')) || 1337;
@@ -62,8 +73,10 @@ class Game {
     this.tide = new Tide();
     this.ocean.setLevel(this.tide.level);
     this.effects = new Effects(this.scene);
+    this.effects.setPearls(this.world.pearls);
     this.audio = new AudioSys();
     this.hud = new Hud();
+    this.hud.setMuted(this.audio.muted);
     this.player = new Player(this.camera, this.world);
     this.player.reset({ ...this.world.spawn, yaw: this.facingHut(), pitch: -0.1 });
 
@@ -130,6 +143,7 @@ class Game {
     this.player.reset({ ...this.world.spawn, yaw: this.facingHut(), pitch: -0.1 });
     this.tide.reset();
     this.ocean.setLevel(this.tide.level);
+    this.effects.setPearls(this.world.pearls);
     this.inventory = { ...START_STOCK };
     this.selected = 0;
     this.pearls = 0;
@@ -153,6 +167,7 @@ class Game {
     on('pause-restart-btn', () => this.startRun(true));
     on('win-restart-btn', () => this.startRun(true));
     on('lose-restart-btn', () => this.startRun(true));
+    on('mute-btn', () => this.toggleMute());
     this.canvas.addEventListener('click', () => {
       if (this.state === 'playing' && !document.pointerLockElement) this.requestLock();
     });
@@ -164,6 +179,10 @@ class Game {
       this.keys.add(event.code);
       if (/^Digit[1-6]$/.test(event.code)) {
         this.selected = Number(event.code.slice(5)) - 1;
+      }
+      if (event.code === 'KeyM' && !event.repeat) {
+        event.preventDefault();
+        this.toggleMute();
       }
       if (event.code === 'KeyP' && this.state === 'playing') this.pause();
     });
@@ -187,6 +206,35 @@ class Game {
   pause() {
     this.keys.clear();
     this.setState('paused');
+  }
+
+  toggleMute() {
+    const muted = this.audio.toggleMute();
+    this.hud.setMuted(muted);
+    if (this.state === 'playing') {
+      this.hud.toast(muted ? 'Sound off — press M to hear the isles again.' : 'Sound on.', 1.7);
+    }
+  }
+
+  /** Shift the sun, sky, fog and exposure toward golden hour as the water peaks. */
+  updateAtmosphere(dt) {
+    const span = WORLD.seaHigh - WORLD.seaLow;
+    const fraction = Math.max(0, Math.min(1, (this.tide.level - WORLD.seaLow) / span));
+    const raw = Math.max(0, Math.min(1, (fraction - 0.52) / 0.4));
+    const warm = raw * raw * (3 - 2 * raw);
+    if (this.shotMode) this.warmth = warm;
+    else this.warmth += (warm - this.warmth) * Math.min(1, dt * 2.4);
+    const w = this.warmth;
+
+    this.sunLight.color.copy(this.sunBase).lerp(this.sunWarm, w * 0.9);
+    this.sunLight.intensity = 2.15 + w * 0.5;
+    this.hemiLight.color.copy(this.hemiBase).lerp(this.hemiWarm, w * 0.7);
+    this.hemiLight.intensity = 1.55 - w * 0.18;
+    this.fillLight.color.copy(this.fillBase).lerp(this.fillWarm, w * 0.65);
+    this.renderer.toneMappingExposure = 1.06 + w * 0.07;
+    this.scene.fog.color.copy(this.fogBase).lerp(this.fogWarm, w * 0.72);
+    this.ocean.setWarmth(w);
+    this.audio.setTide(fraction, this.tide.info?.rising ?? false);
   }
 
   breakTarget() {
@@ -278,6 +326,7 @@ class Game {
 
     this.ocean.setLevel(this.tide.level);
     this.world.update(dt, this.tide.level);
+    this.effects.setPearls(this.world.pearls);
     this.applyCurrent(dt);
     this.player.update(dt, this.keys, this.tide.level, true);
     this.effects.setHighlight(this.player.target);
@@ -298,6 +347,7 @@ class Game {
         const pearl = this.world.spawnTidePearl(this.player.position.x, this.player.position.z, this.tide.level);
         if (pearl) {
           this.audio.pearlSpawn();
+          this.effects.pulsePearl(pearl.x, pearl.y, pearl.z);
           this.hud.toast('Something pale catches the light in a pool.', 1.9);
         }
       }
@@ -369,6 +419,11 @@ class Game {
       this.applyCameraOverride();
     }
     this.applyCameraOverride();
+    this.updateAtmosphere(dt);
+    this.audio.updateMusic(dt);
+    this.effects.updatePlayerShadow(this.player.position, this.world, this.tide.level, this.state === 'playing');
+    const tideFraction = Math.max(0, Math.min(1, (this.tide.level - WORLD.seaLow) / (WORLD.seaHigh - WORLD.seaLow)));
+    this.effects.updateFoam(dt, this.world, this.tide.level, tideFraction);
     this.renderer.render(this.scene, this.camera);
 
     this.frames++;

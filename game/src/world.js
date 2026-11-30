@@ -135,19 +135,35 @@ export class World {
 
   buildStiltHut(rng) {
     // A landmark that can survive the flood: find a shallow, flat shelf off the home isle and raise a hut on stilts.
-    let best = null;
-    for (let attempt = 0; attempt < 500; attempt++) {
-      const x = 20 + Math.floor(rng() * 26);
-      const z = 20 + Math.floor(rng() * 26);
-      const h = this.columnTop(x, z);
-      if (h < 3.2 || h > 6.6) continue;
-      let flat = true;
-      for (const [ox, oz] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0]]) {
-        if (Math.abs(this.columnTop(x + ox, z + oz) - h) > 1.4) flat = false;
+    // Scan the whole shore rather than a small random box: the low shelf usually sits near the map edge, and the old
+    // random box missed it often enough that the hut fell back to a dry hillside and vanished inside it.
+    const home = ISLANDS[0];
+    const candidates = [];
+    for (let x = 10; x < S - 10; x++) {
+      for (let z = 10; z < S - 10; z++) {
+        const h = this.columnTop(x, z);
+        if (h < 3.2 || h > 7.5) continue;
+        let low = h;
+        let high = h;
+        for (let ox = -2; ox <= 2; ox++) {
+          for (let oz = -2; oz <= 2; oz++) {
+            const top = this.columnTop(x + ox, z + oz);
+            if (top < low) low = top;
+            if (top > high) high = top;
+          }
+        }
+        if (high - low > 2.2) continue;
+        const d = Math.hypot(x - home.x, z - home.z);
+        if (d < 10) continue;
+        candidates.push({ x, z, h, d });
       }
-      if (!flat) continue;
-      best = { x, z, h };
-      break;
+    }
+    let best = null;
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => a.d - b.d);
+      // Keep the hut near the home isle, but let the seed shuffle among the closest few shelves.
+      const pick = Math.min(candidates.length - 1, Math.floor(rng() * Math.min(6, candidates.length)));
+      best = candidates[pick];
     }
     if (!best) best = { x: 36, z: 26, h: this.columnTop(36, 26) };
     const platformY = 14;
